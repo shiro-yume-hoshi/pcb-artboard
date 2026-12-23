@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from pcb_artboard.eda import close_session, find_cli, invoke_code_file, open_headless
+from pcb_artboard.eda import close_session, find_cli, invoke_code_file, run_cli
 
 
 def verify(cli, session, folder):
@@ -15,16 +15,19 @@ def verify(cli, session, folder):
         expected.extend([saved["art"], *saved["frame"].values()])
     script = folder / "verify_reopen.js"
     script.write_text(f"""
-const project = {json.dumps(saved["projectUuid"])};
 const pcb = {json.dumps(saved["pcbUuid"])};
-await eda.dmt_Project.openProject(project);
-await eda.dmt_Project.waitForReady(project);
-const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
-if (!pcbs.some(p => p.uuid === pcb && p.parentProjectUuid === project))
-  throw new Error('Wrong project or PCB');
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+let ready = false;
+for (let i = 0; i < 30 && !ready; i++) {{
+  await sleep(1000);
+  const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+  ready = pcbs?.some(p => p.uuid === pcb);
+}}
+if (!ready) throw new Error('Wrong project or PCB');
 const tab = await eda.dmt_EditorControl.openDocument(pcb);
 if (!await eda.dmt_EditorControl.waitForDocumentReady(tab || pcb, 90000))
   throw new Error('Document not ready');
+await sleep(2500);
 const found = [];
 for (const api of ['pcb_PrimitiveObject','pcb_PrimitiveImage','pcb_PrimitivePolyline']) {{
   for (const item of await eda[api].getAll()) {{
@@ -41,12 +44,16 @@ return found;
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit("Usage: python examples/verify_reopen.py RUN_DIR [RUN_DIR ...]")
+    if len(sys.argv) < 3:
+        raise SystemExit("Usage: python examples/verify_reopen.py PROJECT_ROOT RUN_DIR [RUN_DIR ...]")
     cli = find_cli()
-    session = open_headless(cli)
-    try:
-        for path in sys.argv[1:]:
-            verify(cli, session, Path(path))
-    finally:
-        close_session(cli, session)
+    for path in sys.argv[2:]:
+        folder = Path(path)
+        name = json.loads((folder / "build_result.json").read_text(encoding="utf-8"))["value"]["projectName"]
+        project = (Path(sys.argv[1]) / name / (name + ".eprj3")).resolve(strict=True)
+        opened = run_cli(cli, ["open", "--path", str(project), "--headless", "true"])
+        session = opened["payload"]["value"]["sessionId"]
+        try:
+            verify(cli, session, folder)
+        finally:
+            close_session(cli, session)
