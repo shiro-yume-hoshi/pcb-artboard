@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+
+# Local runs
+out/
+runs/
+*.eprj3/
+*.eprj2/
+*.epro2/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
