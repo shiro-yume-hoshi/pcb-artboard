@@ -182,7 +182,7 @@ def check_gerber(zip_path: Any, plan: Optional[Dict[str, Any]] = None,
             checks.append(Check("color_print_layer", "pass",
                                 f"顶层彩色丝印层存在（{color.size} B）",
                                 {"size": color.size, "coords": color.coords}))
-    elif color is not None and color.size >= min_color_bytes:
+    elif plan is None and color is not None and color.size >= min_color_bytes:
         checks.append(Check("color_print_layer", "pass",
                             f"检测到顶层彩色丝印层（{color.size} B）", {"size": color.size}))
 
@@ -217,7 +217,7 @@ def check_gerber(zip_path: Any, plan: Optional[Dict[str, Any]] = None,
                                      "ratio": round(ratio, 3)}))
             else:
                 checks.append(Check("exposed_copper", "pass",
-                                    f"沉金铜图形有对应的阻焊开窗（GTS/GTL 图元比 {ratio:.2f}）",
+                                    f"顶铜和阻焊层均有内容（GTS/GTL 坐标数比 {ratio:.2f}），尚未核对空间重叠",
                                     {"copper_coords": copper.coords, "mask_coords": mask.coords,
                                      "ratio": round(ratio, 3)}))
     elif mask is not None and mask.populated and not (copper and copper.populated):

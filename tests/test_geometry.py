@@ -40,7 +40,7 @@ class GeometryTest(unittest.TestCase):
 
     def test_path_format(self):
         path = geo.points_to_path([(1, 2), (3, 4), (5, 6)])
-        self.assertEqual(len(path), 8)
+        self.assertEqual(path, [39.3701, 78.7402, "L", 118.1102, 157.4803, 196.8504, 236.2205])
         self.assertEqual(path[2], "L")
         self.assertAlmostEqual(path[0], 39.3701, places=4)     # 1 mm in mil
         self.assertAlmostEqual(path[1], 78.7402, places=4)     # 2 mm in mil

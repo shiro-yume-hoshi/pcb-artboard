@@ -31,7 +31,9 @@ class Preset:
     silk_min_lum: int = 125      # two_tone: bright neutral pixels become white silk
     silk_max_sat: int = 55       # two_tone: saturation ceiling for "neutral"
     denoise_passes: int = 1      # 3x3 median passes before thresholding
-    trace: tuple = (0.6, 0.4, 0.4, 2)   # tol, simplify, smooth, despeckle (EDA vectorise)
+    # Our masks are white foreground on black. Explicitly select and invert
+    # the EDA white-background convention, or the entire background is traced.
+    trace: tuple = (0.6, 0.4, 0.4, 2, True, True)
     copper_line_mil: int = 16
     mask_line_mil: int = 20      # mask opening is wider than copper so it always clears it
     outline_line_mil: int = 10

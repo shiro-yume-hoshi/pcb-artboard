@@ -11,6 +11,7 @@ dist/
 # Local runs
 out/
 runs/
+examples/samples/
 *.eprj3/
 *.eprj2/
 *.epro2/

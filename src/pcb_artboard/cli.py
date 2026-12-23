@@ -131,6 +131,8 @@ def cmd_build(args) -> int:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 0
 
+    outputs = [out_dir / name for name in ("artboard.png", "artboard_gerber.zip")]
+    before = [p.stat().st_mtime_ns if p.exists() else None for p in outputs]
     try:
         cli = find_cli(args.cli)
         opened_here = not args.session
@@ -148,9 +150,15 @@ def cmd_build(args) -> int:
     (out_dir / "build_result.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     value = payload.get("value") if isinstance(payload, dict) else None
-    ok_run = bool(payload.get("ok") and isinstance(value, dict) and value.get("step") == "done")
+    ok_run = bool(payload.get("ok") and isinstance(value, dict) and value.get("step") == "done"
+                  and value.get("saved") and value.get("shotOk") and value.get("gerber")
+                  and (out_dir / "artboard.png").is_file())
     summary["eda"] = {"ok": bool(payload.get("ok")), "step": value.get("step") if isinstance(value, dict) else None,
                       "error": value.get("error") if isinstance(value, dict) else payload.get("error")}
+    if ok_run and any(not p.is_file() or not p.stat().st_size or p.stat().st_mtime_ns == previous
+                      for p, previous in zip(outputs, before)):
+        summary["eda"]["error"] = "Screenshot or Gerber missing, empty or stale"
+        ok_run = False
     if not ok_run:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 1
@@ -209,7 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--cli", default=None, help="path to lceda-pro executable")
     sp.add_argument("--session", default=None, help="use an existing EDA session instead of opening a headless one")
     sp.add_argument("--project-name", default=None)
-    sp.add_argument("--project-uuid", default=None, help="rebuild into an existing project")
+    sp.add_argument("--project-uuid", default=None, help="rebuild a dedicated artboard with --pcb-uuid; replaces objects, images and polylines")
     sp.add_argument("--pcb-uuid", default=None)
     sp.add_argument("--timeout", type=int, default=300_000, help="invoke timeout in ms")
     sp.add_argument("--keep-session", action="store_true")
