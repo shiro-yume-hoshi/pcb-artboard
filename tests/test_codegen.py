@@ -46,3 +46,11 @@ class CodeGenerationTest(unittest.TestCase):
         self.assertNotIn("pcbs[0]", js)
         self.assertIn("p.uuid === KNOWN.pcbUuid", js)
         self.assertIn("if (KNOWN.projectUuid) for", js)
+
+    def test_creation_is_bounded_and_single_attempt(self):
+        js = self.script("gold")
+        self.assertEqual(js.count("createProject("), 1)
+        self.assertIn("bounded(eda.dmt_Project.createProject", js)
+        self.assertNotIn("waitForReady(", js)
+        self.assertIn("ids.includes(uuid)", js)
+        self.assertIn("out.step = 'waitForPCB'", js)

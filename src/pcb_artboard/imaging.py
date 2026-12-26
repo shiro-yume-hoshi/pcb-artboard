@@ -66,6 +66,21 @@ def full_color_art(img: Image.Image, preset: Preset,
     return src.resize((px_width, px_height), Image.Resampling.LANCZOS)
 
 
+def pixel_paths(mask_img):
+    """Trace exact pixel edges in Cartesian coordinates, including interior rings."""
+    import shapely as sh
+    pixels = np.asarray(mask_img.convert("L"))[::-1] > 127
+    rows, cols = np.where(np.diff(np.pad(pixels, ((0, 0), (1, 1))), axis=1))
+    y = rows[::2]
+    shape = sh.union_all(sh.box(cols[::2], y, cols[1::2], y + 1))
+    paths = []
+    for part in sh.get_parts(shape):
+        for ring in sh.get_rings(part.simplify(0)):
+            pts = np.asarray(ring.coords, dtype=int).ravel().tolist()
+            paths.append(pts[:2] + ["L"] + pts[2:])
+    return paths
+
+
 def mask_stats(mask_img: Image.Image) -> dict:
     a = np.asarray(mask_img.convert("L"))
     on = int((a > 127).sum())

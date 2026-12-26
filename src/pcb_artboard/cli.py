@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from uuid import uuid4
 from pathlib import Path
 
 from PIL import Image
@@ -13,7 +14,7 @@ from . import __version__
 from .codegen import write_build_js
 from .dfm import check_gerber
 from .eda import EdaCliError, close_session, find_cli, invoke_code_file, open_headless
-from .imaging import full_color_art, load_rgb, mask_stats, two_tone_masks
+from .imaging import full_color_art, load_rgb, mask_stats, two_tone_masks, pixel_paths
 from .planner import build_plan
 from .presets import get_preset, list_presets
 
@@ -87,6 +88,9 @@ def _materialise(image_path: str, preset_id: str, out_dir: Path, args) -> tuple[
         plan["mask_stats"] = {r: mask_stats(m) for r, m in masks.items()}
         plan["vector_px"] = [vw, vh]
         plan["ink_bounds_px"] = {role: mask.getbbox() for role, mask in masks.items()}
+        if plan["ink_bounds_px"]["gold"]:
+            (assets / "gold_paths.json").write_text(json.dumps(pixel_paths(masks["gold"])), encoding="utf-8")
+            plan["gold_paths"] = "gold_paths.json"
         total_cov = sum(s["coverage"] for s in plan["mask_stats"].values())
         if total_cov < 0.005:
             plan["warnings"].append("掩膜几乎为空：源图可能过暗，检查阈值或换图")
@@ -107,6 +111,8 @@ def cmd_build(args) -> int:
     plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
     name = args.project_name or f"ARTBOARD_{args.preset.upper()}"
+    if not (args.project_name or args.dry_run or args.project_uuid):
+        name = f"Artboard-{args.preset}-{uuid4().hex[:10]}"
     js_path = write_build_js(
         plan, out_dir / "build.js",
         assets_dir=out_dir / "assets", out_dir=out_dir, image_names=images,

@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -76,6 +77,8 @@ def open_headless(cli: str, timeout_s: float = 240.0) -> str:
         sid = value.get("sessionId") or value.get("session_id") or value.get("id")
     if not sid:
         raise EdaCliError(f"could not read sessionId from open output: {json.dumps(payload)[:300]}")
+    # A bare renderer accepts invoke before local project storage is initialized.
+    time.sleep(22)
     return str(sid)
 
 

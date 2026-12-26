@@ -9,6 +9,23 @@ from pcb_artboard.imaging import (effective_dpi, full_color_art, mask_stats,
 from pcb_artboard.presets import get_preset
 
 
+class PixelPathsTest(unittest.TestCase):
+    def test_hole_and_disjoint_regions(self):
+        from pcb_artboard.imaging import pixel_paths
+        from shapely import Polygon
+        mask = Image.new("L", (10, 10))
+        d = ImageDraw.Draw(mask)
+        d.rectangle((0, 0, 4, 4), fill=255)
+        d.rectangle((1, 1, 3, 3), fill=0)
+        d.point((8, 8), fill=255)
+        shapes = []
+        for path in pixel_paths(mask):
+            self.assertEqual(path.pop(2), "L")
+            shapes.append(Polygon(list(zip(path[::2], path[1::2]))))
+        self.assertEqual(sorted(p.area for p in shapes), [1, 9, 25])
+        self.assertIn((8, 1, 9, 2), [p.bounds for p in shapes])
+
+
 def sample_image() -> Image.Image:
     im = Image.new("RGB", (100, 100), (10, 10, 10))
     d = ImageDraw.Draw(im)
