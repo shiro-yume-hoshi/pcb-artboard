@@ -58,6 +58,13 @@ class ExposureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             region([(0, 0), (1, 0), (1, 1), (0, 1)])
 
+    def test_complete_empty_mask_is_measurable(self):
+        mask = parse_layer(HEADER + "M02*", allow_empty=True)
+        data, _ = compare(self.square, self.square, mask)
+        self.assertEqual(data["blocked"]["area_mm2"], 100)
+        with self.assertRaises(ValueError):
+            parse_layer("M02*", allow_empty=True)
+
     def test_partial_missing_and_blocked(self):
         data, _ = compare(self.square, parse_layer(rectangle(width=9)), parse_layer(rectangle(2)))
         self.assertEqual(data["missing_copper"]["area_mm2"], 10)

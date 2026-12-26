@@ -18,7 +18,7 @@ def region(points):
     return polygon
 
 
-def parse_layer(text):
+def parse_layer(text, *, allow_empty=False):
     """Read the limited subset used by artboard, rejecting unknown commands."""
     scale = None
     metric = ended = inside = False
@@ -70,7 +70,7 @@ def parse_layer(text):
             ended = True
         else:
             raise ValueError(f"不支持的 Gerber 指令 {line[:48]}")
-    if not ended or not shapes:
+    if not ended or not shapes and not (allow_empty and metric and scale and not points):
         raise ValueError("图层为空或文件不完整")
     return sh.union_all(shapes)
 
@@ -156,7 +156,7 @@ def analyze(archive, plan, folder, output):
             files = [f for f in z.infolist() if f.filename.upper().endswith(ext)]
             if len(files) != 1:
                 raise ValueError(f"需要唯一的 {ext} 层")
-            return parse_layer(z.read(files[0]).decode("utf-8-sig"))
+            return parse_layer(z.read(files[0]).decode("utf-8-sig"), allow_empty=ext == ".GTS")
         copper, mask = read(".GTL"), read(".GTS")
     goal = target(plan, folder)
     evidence, areas = compare(goal, copper, mask)

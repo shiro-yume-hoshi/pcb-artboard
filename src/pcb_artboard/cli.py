@@ -264,6 +264,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--geometry-out", help="compare GTL/GTS to planned artwork and save report + overlay")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_check)
+    from .repair import repair
+    sp = sub.add_parser("repair", help="preview a generated gold opening repair in a fresh directory")
+    sp.add_argument("--run", required=True, help="original build output")
+    sp.add_argument("--project", required=True, help="closed .eprj3 project file")
+    sp.add_argument("--out", required=True)
+    sp.add_argument("--cli")
+    sp.add_argument("--apply", action="store_true", help="repair a copy and re-export both copies")
+    sp.set_defaults(func=repair)
     return p
 
 

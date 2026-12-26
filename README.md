@@ -120,6 +120,26 @@ pcb-art check runs/eda-gold/artboard_gerber.zip --plan runs/eda-gold/build_plan.
 
 几何检查只支持嘉立创毫米绝对坐标、直线单轮廓填充和圆形光圈直线。反极性、圆弧、未知指令或缺失目标返回 unknown，退出码 2。内部筛查阈值为目标覆盖率至少 99%、额外露铜面积至多占目标的 1%，且没有可测的阻焊遮挡和计划板框外铜。阈值用于项目回归，不能代替板厂工艺要求。彩印的几何结论仅适用于沉金框。
 
+### C7 · 在工程副本中自动修复开窗
+
+只支持本工具生成的独立黑金板，要求保留原始构建目录及其 Gerber，且 PCB1 仅有登记的装饰图元。请关闭工程。以下 PowerShell 示例接续 C4，将第一行替换为本机新工程的实际文件路径。
+
+```powershell
+$file = "D:/EDA/projects/ArtExample/ArtExample.eprj3"
+python examples/opening_defect.py $file runs/fault shift
+$fault = (Get-ChildItem runs/fault -Recurse -Filter *.eprj3 -File).FullName
+pcb-art repair --run runs/eda-gold --project $fault --out runs/preview
+pcb-art repair --run runs/eda-gold --project $fault --out runs/repaired --apply
+```
+
+第一条 Python 命令只用于制造测试故障，在独立副本中将开窗向右移 1 mm。也可以用 missing 模拟开窗丢失，使用新的输出目录。真实故障直接将工程路径传给 repair。默认只生成估算的 preview.png 和 repair.json。复核后加 --apply，程序会创建 before 和 after 两个副本，分别在 EDA 中重开、导出并独立检查。源工程不写入。仅在 repair.json 的 verified 为 true 时使用 after 的结果。
+
+| 右移 1 mm · 红色为遮挡 | 复位后 · 遮挡为零 |
+|---|---|
+| ![错位](docs/repair-before.png) | ![修复](docs/repair-after.png) |
+
+首次从磁盘重开与原始导出相比允许 4.5 毫米格式的坐标末位相差 1（0.00001 mm）。修复前后严格比较 GTL、GBL、GKO、GTO、GBO、GBS 的绘制指令及所用光圈，忽略注释与未使用的光圈。验证范围不包括彩印内容或电气功能。工具拒绝未知电气图元、锁定对象、形状不同的开窗以及没有故障的板。
+
 ## 如何解读当前检查结果
 
 - 默认 build 和 check 仍使用层内容和坐标数量比做初筛。需显式指定 `--geometry-out` 才能验证空间重叠。
@@ -136,7 +156,7 @@ pcb-art check runs/eda-gold/artboard_gerber.zip --plan runs/eda-gold/build_plan.
 | A3 | EDA 脚本与基础检查回归 | 已加入 [代码生成测试](tests/test_codegen.py) 和 [合成 Gerber 测试](tests/test_dfm.py) |
 | A4 | 两种工艺真实建板、重开、导出 | C4、C5 双工艺样卡通过，已核对层 5 图元和 FCTS 文件 |
 | A5 | 错位检测、区域定位、覆盖率 | C6 及真实包已验证，解析范围和局限见上文 |
-| A6 | 修复、重新导出、独立复验 | 计划中，见 M3 |
+| A6 | 修复、重新导出、独立复验 | C7 黑金单开窗平移和缺失实测通过，批量验证待做 |
 | A7 | 制造预览、实物对照、MCP | 计划中，见 M4–M5 |
 | A8 | 公开仓库、开发记录、演示与发布 | 仓库和 CI 已公开，演示视频与正式发布待完成 |
 
