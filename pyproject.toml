@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = [
+    "shapely>=2.0",
     "pillow>=10",
     "numpy>=1.26",
 ]

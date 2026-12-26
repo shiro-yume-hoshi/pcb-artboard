@@ -32,6 +32,15 @@ class CodeGenerationTest(unittest.TestCase):
         self.assertLess(js.index("if (!out.saved)"), js.index("getGerberFile"))
         self.assertIn("p.parentProjectUuid === uuid", js)
 
+    def test_preserve_independent_foreground_bounds(self):
+        plan = build_plan("gold", 900, 1800)
+        plan["ink_bounds_px"] = {"gold": [18, 18, 882, 1782], "silk": [77, 125, 874, 1754]}
+        js = render_build_js(plan, assets_dir="assets", out_dir="out")
+        self.assertIn('"gold": [18, 18, 882, 1782]', js)
+        self.assertIn("ART_TOP - ART_H*y/IMG_H", js)
+        self.assertIn("place(goldCp, 5, bounds.gold)", js)
+        self.assertIn("place(silkCp, 3, bounds.silk)", js)
+
     def test_no_fallback_to_an_unrelated_pcb(self):
         js = self.script("color")
         self.assertNotIn("pcbs[0]", js)

@@ -86,9 +86,29 @@ python examples/verify_reopen.py "D:/EDA/projects" runs/eda-gold runs/eda-color
 
 样卡实测中，黑金顶铜和阻焊层各有 4656 条坐标记录，彩印 FCTS 为 346495 字节。不同客户端版本的序列化结果可能不同，不能把这些数值当作合格阈值。
 
+### C6 · 离线复现等坐标数错位
+
+安装新版依赖 Shapely 后，执行以下命令。
+
+```powershell
+python examples/exposure_demo.py
+```
+
+脚本在 `runs/exposure-demo` 生成两份合成包。10 × 10 mm 方形开窗右移 2 mm，坐标数保持不变。对齐组覆盖率应为 100%，错位组应为 80%，遮挡 20 mm²。脚本验证两组结果，预期中的失败被正确拦截时脚本退出码为 0。合成包仅供测试。
+
+对真实导出使用匹配的计划，保留计划旁的 `assets/gold.png`。彩印使用计划中的沉金框中心线和铜线宽作为目标。
+
+```powershell
+pcb-art check runs/eda-gold/artboard_gerber.zip --plan runs/eda-gold/build_plan.json --geometry-out runs/eda-gold/review
+```
+
+打开输出目录中的 `geometry_report.json` 查看面积和毫米坐标范围。仅当本次报告给出 overlay 字段时读取 `exposure.png`。金色为正确露铜，蓝色为缺铜，红色为阻焊遮挡，紫色为额外露铜。极细差异以面积数据为准。
+
+几何检查只支持嘉立创毫米绝对坐标、直线单轮廓填充和圆形光圈直线。反极性、圆弧、未知指令或缺失目标返回 unknown，退出码 2。内部筛查阈值为目标覆盖率至少 99%、额外露铜面积至多占目标的 1%，且没有可测的阻焊遮挡和计划板框外铜。阈值用于项目回归，不能代替板厂工艺要求。彩印的几何结论仅适用于沉金框。
+
 ## 如何解读当前检查结果
 
-- 顶铜与阻焊检查使用层内容和坐标数量比，无法确认空间重叠。错位开窗可能漏报。
+- 默认 build 和 check 仍使用层内容和坐标数量比做初筛。需显式指定 `--geometry-out` 才能验证空间重叠。
 - 彩印检查依据 FCTS 文件是否存在及大小，尚不能确认印刷内容、位置或颜色。
 - 板框检查在提供计划且能读取边界时比较外接尺寸。复杂轮廓仍需人工复核。
 - 当前结果只适合初筛。投产前仍需核对工艺选项、板厂规则、EDA DRC 和制造预览。
@@ -98,10 +118,10 @@ python examples/verify_reopen.py "D:/EDA/projects" runs/eda-gold runs/eda-color
 | 编号 | 验收内容 | 当前证据与状态 |
 |---|---|---|
 | A1 | 双工艺计划与离线构建 | C1–C3 样图已在本地 CLI 入口复验 |
-| A2 | 几何、图像、计划及预设测试 | 含 A3 及 CLI 共 33 项本地通过，见 [CI](https://github.com/shiro-yume-hoshi/pcb-artboard/actions/workflows/tests.yml) |
+| A2 | 几何、图像、计划及预设测试 | 含 A3 及 CLI 和露铜验证，见 [CI](https://github.com/shiro-yume-hoshi/pcb-artboard/actions/workflows/tests.yml) |
 | A3 | EDA 脚本与基础检查回归 | 已加入 [代码生成测试](tests/test_codegen.py) 和 [合成 Gerber 测试](tests/test_dfm.py) |
 | A4 | 两种工艺真实建板、重开、导出 | C4、C5 双工艺样卡通过，已核对层 5 图元和 FCTS 文件 |
-| A5 | 错位检测、区域定位、覆盖率 | 计划中，见路线图 M2 |
+| A5 | 错位检测、区域定位、覆盖率 | C6 及真实包已验证，解析范围和局限见上文 |
 | A6 | 修复、重新导出、独立复验 | 计划中，见 M3 |
 | A7 | 制造预览、实物对照、MCP | 计划中，见 M4–M5 |
 | A8 | 公开仓库、开发记录、演示与发布 | 仓库和 CI 已公开，演示视频与正式发布待完成 |

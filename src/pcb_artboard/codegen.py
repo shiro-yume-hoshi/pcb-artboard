@@ -63,6 +63,7 @@ def render_build_js(plan: Dict[str, Any], *,
   out.art = {{ id: artObj.getState_PrimitiveId(), layer: artObj.getState_Layer() }};
 """
     elif mode == "two_tone":
+        bounds = plan.get("ink_bounds_px", {})
         vector_block = f"""
   // ---- two-tone masks: gold goes to copper (1) AND a matching mask opening (5)
   out.step = 'vector';
@@ -70,14 +71,19 @@ def render_build_js(plan: Dict[str, Any], *,
     const f = await eda.sys_FileSystem.readFileFromFileSystem(ASSETS_DIR + name);
     return await eda.pcb_MathPolygon.convertImageToComplexPolygon(f, IMG_W, IMG_H, ...TRACE);
   }};
+  // LCEDA fits the traced foreground to the requested rectangle.
+  const bounds = {_js(bounds)};
+  const place = async (cp, layer, box) => {{
+    const [x, y, right, bottom] = box || [0, 0, IMG_W, IMG_H];
+    return eda.pcb_PrimitiveImage.create(
+      ART_X + ART_W*x/IMG_W, ART_TOP - ART_H*y/IMG_H, cp, layer,
+      ART_W*(right-x)/IMG_W, ART_H*(bottom-y)/IMG_H, 0, false, false);
+  }};
   const goldCp = await loadCp({_js(names["gold"])});
-  const goldPrim = await eda.pcb_PrimitiveImage.create(
-      ART_X, ART_TOP, goldCp, 1, ART_W, ART_H, 0, false, false);
-  const openingPrim = await eda.pcb_PrimitiveImage.create(
-      ART_X, ART_TOP, goldCp, 5, ART_W, ART_H, 0, false, false);
+  const goldPrim = await place(goldCp, 1, bounds.gold);
+  const openingPrim = await place(goldCp, 5, bounds.gold);
   const silkCp = await loadCp({_js(names["silk"])});
-  const silkPrim = await eda.pcb_PrimitiveImage.create(
-      ART_X, ART_TOP, silkCp, 3, ART_W, ART_H, 0, false, false);
+  const silkPrim = await place(silkCp, 3, bounds.silk);
   out.vector = {{
     gold: {{ id: goldPrim.getState_PrimitiveId(), layer: goldPrim.getState_Layer() }},
     opening: {{ id: openingPrim.getState_PrimitiveId(), layer: openingPrim.getState_Layer() }},

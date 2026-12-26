@@ -86,6 +86,7 @@ def _materialise(image_path: str, preset_id: str, out_dir: Path, args) -> tuple[
             images[role] = name
         plan["mask_stats"] = {r: mask_stats(m) for r, m in masks.items()}
         plan["vector_px"] = [vw, vh]
+        plan["ink_bounds_px"] = {role: mask.getbbox() for role, mask in masks.items()}
         total_cov = sum(s["coverage"] for s in plan["mask_stats"].values())
         if total_cov < 0.005:
             plan["warnings"].append("掩膜几乎为空：源图可能过暗，检查阈值或换图")
@@ -180,6 +181,34 @@ def cmd_check(args) -> int:
     if args.plan:
         plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
     report = check_gerber(args.gerber, plan)
+    if args.geometry_out:
+        from shapely.errors import GEOSException
+        from .dfm import Check
+        from .exposure import analyze
+
+        if not plan:
+            raise ValueError("--geometry-out requires --plan")
+        folder = Path(args.geometry_out)
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            data = analyze(args.gerber, plan, Path(args.plan).parent, folder / "exposure.png")
+        except (ValueError, KeyError, TypeError, OSError, GEOSException) as exc:
+            result = Check("geometry", "fail", f"无法判定露铜几何：{exc}", {"status": "unknown"})
+        else:
+            coverage = data["coverage_pct"]
+            blocked = data["blocked"]["area_mm2"]
+            extra = data["extra"]["area_mm2"]
+            failed = (coverage < 99 or extra > data["target_mm2"] * 0.01
+                      or blocked > 0 or data["outside_plan_mm2"] > 0)
+            data["status"] = "mismatch" if failed else "matched"
+            data["overlay"] = "exposure.png"
+            result = Check("geometry", "fail" if failed else "pass",
+                           f"目标覆盖 {coverage:.3f}%，阻焊遮挡 {blocked:.4f} mm²，"
+                           f"缺铜 {data['missing_copper']['area_mm2']:.4f} mm²，额外露铜 {extra:.4f} mm²", data)
+        report.checks.append(result)
+        report.ok = report.ok and result.level == "pass"
+        (folder / "geometry_report.json").write_text(
+            json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
     if args.json:
         _print_json(report.to_dict())
     else:
@@ -226,6 +255,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("check", help="offline DFM checks on a Gerber archive")
     sp.add_argument("gerber")
     sp.add_argument("--plan", default=None, help="build_plan.json for extra expectations")
+    sp.add_argument("--geometry-out", help="compare GTL/GTS to planned artwork and save report + overlay")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_check)
     return p
