@@ -10,7 +10,7 @@ import shapely as sh
 from PIL import Image
 
 from pcb_artboard.cli import main
-from pcb_artboard.exposure import parse_layer, compare, target
+from pcb_artboard.exposure import parse_layer, compare, target, region
 from pcb_artboard.planner import build_plan
 
 
@@ -38,6 +38,25 @@ class ExposureTests(unittest.TestCase):
         data, _ = compare(self.square, negative, negative)
         self.assertEqual(data["coverage_pct"], 0)
         self.assertEqual(data["extra"]["area_mm2"], 300)
+
+    def test_retraced_cutout(self):
+        # A bridge out to an interior contour and back, as in LCEDA image exports.
+        shape = region([(0, 0), (10, 0), (10, 10), (0, 10), (0, 0),
+                        (2, 2), (2, 8), (8, 8), (8, 2), (2, 2), (0, 0)])
+        self.assertEqual(shape.area, 64)
+        self.assertFalse(shape.contains(sh.Point(5, 5)))
+
+    def test_mirrored_both_layers(self):
+        intended = sh.box(1, 1, 4, 9)
+        reflected = sh.box(6, 1, 9, 9)
+        data, _ = compare(intended, reflected, reflected)
+        self.assertEqual(data["missing_copper"]["area_mm2"], 24)
+        self.assertEqual(data["blocked"]["area_mm2"], 0)
+        self.assertEqual(data["extra"]["area_mm2"], 24)
+
+    def test_invalid_contour(self):
+        with self.assertRaises(ValueError):
+            region([(0, 0), (1, 0), (1, 1), (0, 1)])
 
     def test_partial_missing_and_blocked(self):
         data, _ = compare(self.square, parse_layer(rectangle(width=9)), parse_layer(rectangle(2)))
