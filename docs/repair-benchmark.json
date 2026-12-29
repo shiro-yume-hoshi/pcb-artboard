@@ -1,0 +1,117 @@
+{
+  "date": "2026-12-29",
+  "eda": "4.1.105",
+  "designs": 1,
+  "first": [
+    {
+      "case": 0,
+      "kind": "missing",
+      "dx": 0,
+      "dy": 0,
+      "ok": true,
+      "before": 0.0,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 1,
+      "kind": "shift",
+      "dx": 0.1,
+      "dy": 0,
+      "ok": true,
+      "before": 96.490917,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 2,
+      "kind": "shift",
+      "dx": -0.25,
+      "dy": 0,
+      "ok": true,
+      "before": 91.233034,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 3,
+      "kind": "shift",
+      "dx": 0,
+      "dy": 0.5,
+      "ok": true,
+      "before": 90.895418,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 4,
+      "kind": "shift",
+      "dx": 0,
+      "dy": -0.75,
+      "ok": true,
+      "before": 88.134102,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 5,
+      "kind": "shift",
+      "dx": 1,
+      "dy": 0,
+      "ok": true,
+      "before": 79.33137,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 6,
+      "kind": "shift",
+      "dx": -1,
+      "dy": 1,
+      "ok": true,
+      "before": 70.270141,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 7,
+      "kind": "shift",
+      "dx": 0.3,
+      "dy": -0.6,
+      "ok": false,
+      "error": "REQUEST_TIMEOUT before repair"
+    },
+    {
+      "case": 8,
+      "kind": "shift",
+      "dx": -0.4,
+      "dy": -0.2,
+      "ok": true,
+      "before": 83.901691,
+      "after": 99.999846,
+      "blocked": 0.0
+    },
+    {
+      "case": 9,
+      "kind": "shift",
+      "dx": 0.5,
+      "dy": 0.5,
+      "ok": true,
+      "before": 77.864265,
+      "after": 99.999846,
+      "blocked": 0.0
+    }
+  ],
+  "retry": [
+    {
+      "case": 7,
+      "kind": "shift",
+      "dx": 0.3,
+      "dy": -0.6,
+      "ok": true,
+      "before": 80.704162,
+      "after": 99.999846,
+      "blocked": 0.0
+    }
+  ]
+}

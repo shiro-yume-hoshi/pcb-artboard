@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 
-def make_defect(project, destination, kind):
+def make_defect(project, destination, kind, dx=1, dy=0):
     project = project.resolve(strict=True)
     src = project.parent
     destination = destination.resolve()
@@ -27,12 +27,13 @@ def make_defect(project, destination, kind):
     if kind == "missing":
         del lines[i]
     else:
-        data["startX"] += 1 / 0.0254
+        data["startX"] += dx / 0.0254
+        data["startY"] += dy / 0.0254
         lines[i] = head + b"||" + json.dumps(data).encode() + b"|\n"
     copy = destination / src.name
     shutil.copytree(src, copy)
     (copy / path).write_bytes(b"".join(lines))
-    print(copy / project.name)
+    return copy / project.name
 
 
 if __name__ == "__main__":
@@ -41,4 +42,4 @@ if __name__ == "__main__":
     parser.add_argument("destination", type=Path)
     parser.add_argument("kind", choices=("shift", "missing"))
     args = parser.parse_args()
-    make_defect(args.project, args.destination, args.kind)
+    print(make_defect(args.project, args.destination, args.kind))

@@ -78,18 +78,27 @@ def export(cli, project, pcb, folder):
         script.write_text(f"""
 const pcb = {json.dumps(pcb)};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const deadline = async (stage, operation, ms) => {{
+  let timer;
+  try {{
+    return await Promise.race([operation, new Promise((_, reject) => {{
+      timer = setTimeout(() => reject(new Error(stage + " timed out")), ms);
+    }})]);
+  }} finally {{ clearTimeout(timer); }}
+}};
 let ready = false;
-for (let i = 0; i < 50 && !ready; ++i) {{
+const until = Date.now() + 50000;
+while (!ready && Date.now() < until) {{
   await sleep(1000);
-  const boards = await eda.dmt_Pcb.getAllPcbsInfo();
+  const boards = await deadline("getAllPcbsInfo", eda.dmt_Pcb.getAllPcbsInfo(), 25000);
   ready = boards?.length === 1 && boards[0].uuid === pcb;
 }}
 if (!ready) throw new Error("Unexpected project");
-const tab = await eda.dmt_EditorControl.openDocument(pcb);
+const tab = await deadline("openDocument", eda.dmt_EditorControl.openDocument(pcb), 25000);
 if (!await eda.dmt_EditorControl.waitForDocumentReady(tab || pcb, 90000))
   throw new Error("PCB not ready");
 await sleep(2500);
-const file = await eda.pcb_ManufactureData.getGerberFile("repair",true);
+const file = await deadline("getGerberFile", eda.pcb_ManufactureData.getGerberFile("repair",true), 60000);
 if (!file?.size) throw new Error("Gerber missing");
 await eda.sys_FileSystem.saveFileToFileSystem({json.dumps(folder.as_posix() + "/")}, file, "artboard_gerber.zip");
 return file.size;

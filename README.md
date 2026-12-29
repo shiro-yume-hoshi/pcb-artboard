@@ -140,6 +140,38 @@ pcb-art repair --run runs/eda-gold --project $fault --out runs/repaired --apply
 
 首次从磁盘重开与原始导出相比允许 4.5 毫米格式的坐标末位相差 1（0.00001 mm）。修复前后严格比较 GTL、GBL、GKO、GTO、GBO、GBS 的绘制指令及所用光圈，忽略注释与未使用的光圈。验证范围不包括彩印内容或电气功能。工具拒绝未知电气图元、锁定对象、形状不同的开窗以及没有故障的板。
 
+### C8 · 核对彩印工程
+
+使用同一次构建的工程、计划和输出包。以下示例的工程名需要换成 C4 的彩印工程名。
+
+```powershell
+$color = "D:/EDA/projects/ArtColor/ArtColor.eprj3"
+pcb-art check runs/eda-color/artboard_gerber.zip --plan runs/eda-color/build_plan.json --color-project $color --geometry-out runs/color-review
+```
+
+检查程序按构建记录查找 PCB1 的顶层图像，解析对象引用的 PNG，与构建目录中的 `assets/art.png` 逐像素比较，核对位置、尺寸、旋转、镜像、底色和默认色。需要保留 `build_result.json`。报告以 `color_project` 表示工程检查，`color_print_layer` 仅表示制造文件存在及大小检查。原图缩放为打印素材时造成的细节损失不在比对范围内。
+
+### C9 · 离线交互预览
+
+```powershell
+pcb-art preview runs/eda-gold/artboard_gerber.zip --plan runs/eda-gold/build_plan.json --out runs/proof-gold
+pcb-art preview runs/eda-color/artboard_gerber.zip --plan runs/eda-color/build_plan.json --color-project $color --out runs/proof-color
+```
+
+用浏览器打开输出目录中的 **review.html**。点击“制造差异”查看遮挡、缺铜和额外露铜，拖动缩放条检查局部。页面内嵌图像，能离线使用。另有 `preview.png` 和 `preview.json`。公开分享前先确认素材授权。
+
+沉金显示 GTL 与 GTS 的实际交集，普通丝印使用 GTO。板框轮廓取自构建计划，彩印使用通过 C8 比对的图片。页面仅模拟平面外观，不能判断 FCTS 的最终印刷内容。生成预览成功不等于制造检查通过。
+
+### C10 · 批量复验修复效果
+
+准备关闭的 C4 黑金工程及原始构建目录，使用新的输出目录。
+
+```powershell
+python examples/repair_batch.py --source $file runs/eda-gold --out runs/repair-batch
+```
+
+脚本按顺序生成 1 个开窗缺失和 9 个偏移副本。每组都重新导出修复前后的 Gerber 并记录覆盖率、遮挡面积和六个非目标层的对照结果。连续两次失败会提前停止。可用 `--cases 7` 和新的输出目录单独重试。原批次结果不覆盖。多组偏移用于验证算法，不能替代不同图案的泛化测试。
+
 ## 如何解读当前检查结果
 
 - 默认 build 和 check 仍使用层内容和坐标数量比做初筛。需显式指定 `--geometry-out` 才能验证空间重叠。
@@ -156,8 +188,8 @@ pcb-art repair --run runs/eda-gold --project $fault --out runs/repaired --apply
 | A3 | EDA 脚本与基础检查回归 | 已加入 [代码生成测试](tests/test_codegen.py) 和 [合成 Gerber 测试](tests/test_dfm.py) |
 | A4 | 两种工艺真实建板、重开、导出 | C4、C5 双工艺样卡通过，已核对层 5 图元和 FCTS 文件 |
 | A5 | 错位检测、区域定位、覆盖率 | C6 及真实包已验证，解析范围和局限见上文 |
-| A6 | 修复、重新导出、独立复验 | C7 黑金单开窗平移和缺失实测通过，批量验证待做 |
-| A7 | 制造预览、实物对照、MCP | 计划中，见 M4–M5 |
+| A6 | 修复、重新导出、独立复验 | C10 单图案串行首轮 9/10，超时项重试通过，见[实测记录](docs/repair-benchmark.json) |
+| A7 | 制造预览、实物对照、MCP | C8 工程彩印核验与 C9 离线预览已实现，实物与 MCP 待完成 |
 | A8 | 公开仓库、开发记录、演示与发布 | 仓库和 CI 已公开，演示视频与正式发布待完成 |
 
 ```powershell

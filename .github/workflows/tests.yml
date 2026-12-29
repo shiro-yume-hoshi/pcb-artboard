@@ -20,6 +20,8 @@ jobs:
       - run: |
           python examples/make_samples.py
           python examples/exposure_demo.py
+          pcb-art preview --help
+          python -c "from importlib.resources import files; assert files('pcb_artboard').joinpath('review.html').is_file()"
           pcb-art plan examples/samples/card_900x1800.png --preset gold
           pcb-art build examples/samples/card_900x1800.png --preset gold --out runs/gold --dry-run
           pcb-art build examples/samples/card_900x1800.png --preset color --out runs/color --dry-run
