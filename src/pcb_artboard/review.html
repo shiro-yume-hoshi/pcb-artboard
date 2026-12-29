@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PCB Artboard · 工艺预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f1;color:#1a2935;font:15px/1.6 system-ui,"Microsoft Yahei",sans-serif}
+header,section,nav,.stat,label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:15px 4vw;background:#fff;border-bottom:1px solid #deded8}strong{letter-spacing:.05em}
+small,footer{font-size:13px;color:#596971}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:28px;max-width:1400px;margin:auto;padding:26px 4vw}
+article,aside{min-width:0}article{background-color:#e4e8e6;background-image:radial-gradient(#bbc5c2 0.8px,transparent 1px);background-size:16px 16px;border-radius:18px;overflow:hidden}
+nav{padding:12px;background:#ffffffef;border-bottom:1px solid #ccd5d2;flex-wrap:wrap}
+button,a{border:0;cursor:pointer;font:inherit;background:#edf1ef;color:#213932;border-radius:7px;padding:6px 12px;text-decoration:none}
+button[aria-pressed=true],a{background:#115948;color:white}
+#stage{height:calc(100vh - 225px);min-height:430px;overflow:auto;display:grid;padding:22px;align-items:start}
+#board{position:relative;margin:auto;filter:drop-shadow(0 8px 10px #172a3833)}
+img{display:block;width:100%;pointer-events:none}img+img{position:absolute;inset:0}
+h1{font-size:25px;line-height:1.35;margin:4px 0 12px}h2{font-size:15px;margin:0 0 9px}
+.panel{border:1px solid #dfdfda;background:#fff;padding:18px;border-radius:14px;margin:16px 0}
+.stat{padding:7px 0;border-top:1px solid #efefeb}b,output{font-variant-numeric:tabular-nums}#coverage{font-size:34px;font-weight:650;letter-spacing:-.035em;display:block;margin-bottom:10px}
+i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px}
+label{min-height:35px;cursor:pointer}input{accent-color:#126251}input[type=checkbox]{width:19px;height:19px}
+footer{line-height:1.8}section{padding:10px 17px;background:#fff}input[type=range]{min-width:0;flex:1} [hidden]{display:none!important}
+@media(max-width:850px){main{grid-template-columns:1fr;gap:18px}#stage{height:55vh;min-height:300px}header{flex-wrap:wrap}}
+</style>
+<header><strong>PCB ARTBOARD　/　工艺预览</strong><small>离线查看 · 材质模拟</small></header>
+<main>
+<article>
+<nav><div><button id="normal" aria-pressed="true">外观</button> <button id="inspect" aria-pressed="false">制造差异</button></div>
+<button id="fit">适应窗口</button></nav>
+<div id="stage"><div id="board">
+<img id="base" alt="计划板框" src="__BASE__">
+<img id="gold" alt="顶铜与阻焊开窗的交集" src="__GOLD__">
+<img id="ink" alt="顶层丝印" src="__INK__">
+<img id="issues" alt="目标差异" hidden src="__ISSUES__">
+</div></div>
+<section><small>缩放</small><input id="zoom" aria-label="缩放" type="range" min="1" max="6" step=".25" value="1"><output id="ratio">100%</output></section>
+</article>
+<aside>
+<small id="size"></small><h1 id="title">制造文件核对</h1>
+<div class="panel"><h2>目标露铜覆盖率</h2><output id="coverage"></output>
+<div class="stat"><span><i style="background:#ff485a"></i>阻焊遮挡</span><b id="blocked"></b></div>
+<div class="stat"><span><i style="background:#36b6ff"></i>缺铜</span><b id="missing_copper"></b></div>
+<div class="stat"><span><i style="background:#cf77ff"></i>额外露铜</span><b id="extra"></b></div>
+<div class="stat"><span>计划框外铜</span><b id="outside"></b></div>
+</div>
+<div class="panel"><h2>显示图层</h2>
+<label>实际露铜 · GTL ∩ GTS <input type="checkbox" id="metal" checked></label>
+<label><span id="inkLabel">白色丝印 · GTO</span><input type="checkbox" id="silk" checked></label>
+</div>
+<footer>板框取自构建计划。面积按矢量计算，细小差异可能小于一个显示像素。<span id="note"></span>预览不代表实物色差、表面反射或板厂审核结果。</footer>
+</aside></main>
+<script>
+const data=__DATA__;
+const get=id=>document.getElementById(id);
+const put=(id,t)=>get(id).textContent=t;
+put('size',data.width+' × '+data.height+' mm');
+put('title',data.color?'白油彩印 · 沉金边框':'黑油沉金 · 白色丝印');
+if(data.color){
+  put('inkLabel','彩印图像与顶层丝印');
+  put('note','彩印使用与工程逐像素核对过的 PNG，未从 FCTS 还原。覆盖率仅指沉金边框。');
+}
+put('coverage',data.metrics.coverage_pct.toFixed(6)+'%');
+for(const id of ['blocked','missing_copper','extra'])put(id,data.metrics[id].area_mm2.toFixed(4)+' mm²');
+put('outside',data.metrics.outside_plan_mm2.toFixed(4)+' mm²');
+function mode(diff){
+  get('issues').hidden=!diff;
+  get('ink').hidden=diff||!get('silk').checked;
+  get('silk').disabled=diff;
+  get('normal').setAttribute('aria-pressed',String(!diff));
+  get('inspect').setAttribute('aria-pressed',String(diff));
+}
+get('normal').onclick=()=>mode(false);
+get('inspect').onclick=()=>mode(true);
+get('metal').onchange=e=>get('gold').hidden=!e.target.checked;
+get('silk').onchange=e=>get('ink').hidden=!e.target.checked;
+function resize(){
+  const stage=get('stage'),z=Number(get('zoom').value);
+  const width=Math.min(stage.offsetWidth-48,(stage.offsetHeight-48)*data.width/data.height);
+  get('board').style.width=Math.max(1,width*z)+'px';
+  put('ratio',Math.round(z*100)+'%');
+}
+get('zoom').oninput=resize;
+get('fit').onclick=()=>{get('zoom').value=1;resize()};
+window.addEventListener('resize',resize);
+resize();
+</script>
+</html>

@@ -187,6 +187,13 @@ def cmd_check(args) -> int:
     if args.plan:
         plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
     report = check_gerber(args.gerber, plan)
+    if args.color_project:
+        from .color import check_color
+        if not plan or plan.get("mode") != "full_color":
+            raise ValueError("--color-project requires --plan from a color build")
+        color = check_color(args.color_project, Path(args.plan).parent, plan, args.gerber)
+        report.checks.append(color)
+        report.ok = report.ok and color.level == "pass"
     if args.geometry_out:
         from shapely.errors import GEOSException
         from .dfm import Check
@@ -262,8 +269,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("gerber")
     sp.add_argument("--plan", default=None, help="build_plan.json for extra expectations")
     sp.add_argument("--geometry-out", help="compare GTL/GTS to planned artwork and save report + overlay")
+    sp.add_argument("--color-project", help="verify the saved .eprj3 artwork against the color build assets")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_check)
+    from .preview import preview
+    sp = sub.add_parser("preview", help="render a local interactive Gerber proof sheet")
+    sp.add_argument("gerber")
+    sp.add_argument("--plan", required=True)
+    sp.add_argument("--out", required=True)
+    sp.add_argument("--color-project", help="required saved .eprj3 for color boards")
+    sp.set_defaults(func=preview)
     from .repair import repair
     sp = sub.add_parser("repair", help="preview a generated gold opening repair in a fresh directory")
     sp.add_argument("--run", required=True, help="original build output")

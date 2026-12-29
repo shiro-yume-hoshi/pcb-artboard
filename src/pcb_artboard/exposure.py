@@ -150,14 +150,20 @@ def overlay(path, board, areas):
     image.save(path)
 
 
-def analyze(archive, plan, folder, output):
+def read_geometry(archive, *, include_silk=False):
     with ZipFile(archive) as z:
         def read(ext):
             files = [f for f in z.infolist() if f.filename.upper().endswith(ext)]
             if len(files) != 1:
                 raise ValueError(f"需要唯一的 {ext} 层")
-            return parse_layer(z.read(files[0]).decode("utf-8-sig"), allow_empty=ext == ".GTS")
+            return parse_layer(z.read(files[0]).decode("utf-8-sig"), allow_empty=ext in (".GTS", ".GTO"))
         copper, mask = read(".GTL"), read(".GTS")
+        silk = read(".GTO") if include_silk else None
+    return copper, mask, silk
+
+
+def analyze(archive, plan, folder, output):
+    copper, mask, _ = read_geometry(archive)
     goal = target(plan, folder)
     evidence, areas = compare(goal, copper, mask)
     board = sh.Polygon(plan["outline"]["points_mm"])
