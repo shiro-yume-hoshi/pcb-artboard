@@ -35,6 +35,9 @@ class PreviewTest(unittest.TestCase):
     def test_preview_uses_real_mask(self):
         info, images = layers(self.archive, self.plan, longest=100)
         self.assertEqual(info["metrics"]["coverage_pct"], 80)
+        self.assertFalse(info["ok"])
+        self.assertGreater(images["copper"].getpixel((10, 50))[-1], 0)
+        self.assertEqual(images["opening"].getpixel((10, 50))[-1], 0)
         self.assertEqual(images["gold"].getpixel((10, 50))[-1], 0)
         self.assertEqual(images["gold"].getpixel((50, 50))[-1], 255)
         self.assertEqual(images["issues"].getpixel((10, 50)), (255, 72, 90, 255))
@@ -46,12 +49,37 @@ class PreviewTest(unittest.TestCase):
             code = main(["preview", str(self.archive), "--plan", str(self.plan), "--out", str(out)])
         self.assertEqual(code, 0)
         page = (out / "review.html").read_text(encoding="utf-8")
-        self.assertEqual(page.count("data:image/png;base64,"), 4)
+        self.assertEqual(page.count("data:image/png;base64,"), 6)
         self.assertNotIn("__DATA__", page)
         self.assertNotIn("https://", page)
         self.assertNotIn(str(self.root), page)
         with Image.open(out / "preview.png") as image:
             image.verify()
+
+    def test_compare_verified_pair_and_reject_stale_record(self):
+        from pcb_artboard.studio import review
+        result = self.root / "result"
+        for stage in ("before", "after"):
+            (result / stage).mkdir(parents=True)
+        before = result / "before/artboard_gerber.zip"
+        after = result / "after/artboard_gerber.zip"
+        before.write_bytes(self.archive.read_bytes())
+        with ZipFile(after, "w") as z:
+            for ext in ("GKO", "GTL", "GTS"):
+                z.writestr("demo." + ext, rectangle())
+            z.writestr("demo.GTO", "%FSLAX45Y45*%\n%MOMM*%\nM02*")
+        record = dict(verified=True, before=layers(before, self.plan, longest=100)[0]["metrics"],
+                      after=layers(after, self.plan, longest=100)[0]["metrics"])
+        path = result / "repair.json"
+        path.write_text(json.dumps(record))
+        self.assertTrue(review(self.root, self.root, repair=result))
+        page = (self.root / "review.html").read_text("utf-8")
+        self.assertEqual(page.count("data:image/png;base64,"), 12)
+        self.assertNotIn("__BEFORE__", page)
+        record["before"]["coverage_pct"] = 99
+        path.write_text(json.dumps(record))
+        with self.assertRaises(ValueError):
+            review(self.root, self.root, repair=result)
 
     def test_color_requires_project(self):
         self.plan.write_text(json.dumps(build_plan("color", 10, 10)))

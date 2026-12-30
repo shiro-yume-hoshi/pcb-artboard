@@ -171,3 +171,8 @@ def analyze(archive, plan, folder, output):
     evidence["colors"] = COLORS
     overlay(output, board, areas)
     return evidence
+
+
+def geometry_failed(data):
+    return (data["coverage_pct"] < 99 or data["extra"]["area_mm2"] > data["target_mm2"] * 0.01
+            or data["blocked"]["area_mm2"] > 0 or data["outside_plan_mm2"] > 0)

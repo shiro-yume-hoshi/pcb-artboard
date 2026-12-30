@@ -22,6 +22,19 @@ i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px
 label{min-height:35px;cursor:pointer}input{accent-color:#126251}input[type=checkbox]{width:19px;height:19px}
 footer{line-height:1.8}section{padding:10px 17px;background:#fff}input[type=range]{min-width:0;flex:1} [hidden]{display:none!important}
 @media(max-width:850px){main{grid-template-columns:1fr;gap:18px}#stage{height:55vh;min-height:300px}header{flex-wrap:wrap}}
+article{align-self:start}#board{isolation:isolate}#prior,#divider{position:absolute;inset:0;pointer-events:none}
+#divider{width:2px;background:#fff;box-shadow:0 0 4px #122;left:50%}
+#divider:after{content:"↔";position:absolute;top:48%;left:-15px;text-align:center;background:white;border-radius:50%;width:32px;line-height:32px}
+#prior{clip-path:inset(0 50% 0 0)}#stage{height:calc(100vh - 268px)}
+#compare{background:#18312e;color:#fff}#compare input{accent-color:#efc36c}
+#verdict{border-radius:8px;padding:9px 14px;background:#d9f1e6;color:#075c42;font-weight:bold}
+#verdict.fail{background:#ffe0dc;color:#9e2b29}
+meter{width:100%;height:16px;display:block;margin-bottom:8px;accent-color:#148364}
+#summary{font-size:13px}.panel{margin:10px 0;padding:14px}
+#coverage{margin:0;color:#115948;font-size:30px}
+#history{font-size:13px;color:#963e35}
+#details{font-size:13px}summary{cursor:pointer;font-weight:600}
+@media(max-width:850px){#stage{height:55vh}}
 </style>
 <header><strong>PCB ARTBOARD　/　工艺预览</strong><small>离线查看 · 材质模拟</small></header>
 <main>
@@ -32,19 +45,29 @@ footer{line-height:1.8}section{padding:10px 17px;background:#fff}input[type=rang
 <img id="base" alt="计划板框" src="__BASE__">
 <img id="gold" alt="顶铜与阻焊开窗的交集" src="__GOLD__">
 <img id="ink" alt="顶层丝印" src="__INK__">
+<img id="copper" alt="顶铜" hidden src="__COPPER__">
+<img id="opening" alt="阻焊开窗" hidden src="__OPENING__">
 <img id="issues" alt="目标差异" hidden src="__ISSUES__">
+<div id="prior" hidden></div><div id="divider" hidden></div>
 </div></div>
+<section id="compare" hidden><span>修复前</span><input id="split" aria-label="修复前后分割位置" type="range" min="0" max="100" value="50"><span>修复后</span></section>
 <section><small>缩放</small><input id="zoom" aria-label="缩放" type="range" min="1" max="6" step=".25" value="1"><output id="ratio">100%</output></section>
 </article>
 <aside>
 <small id="size"></small><h1 id="title">制造文件核对</h1>
-<div class="panel"><h2>目标露铜覆盖率</h2><output id="coverage"></output>
+<div id="verdict"></div>
+<div class="panel"><h2 id="heading">目标露铜覆盖率</h2>
+<div id="history" hidden></div><meter id="old" hidden min="0" max="100"></meter>
+<output id="coverage"></output><meter id="current" min="0" max="100"></meter>
 <div class="stat"><span><i style="background:#ff485a"></i>阻焊遮挡</span><b id="blocked"></b></div>
 <div class="stat"><span><i style="background:#36b6ff"></i>缺铜</span><b id="missing_copper"></b></div>
 <div class="stat"><span><i style="background:#cf77ff"></i>额外露铜</span><b id="extra"></b></div>
 <div class="stat"><span>计划框外铜</span><b id="outside"></b></div>
 </div>
+<details class="panel" open><summary>检测明细</summary><div id="details"></div></details>
 <div class="panel"><h2>显示图层</h2>
+<label><span><i style="background:#c97944"></i>顶铜 · GTL</span><input type="checkbox" id="cu"></label>
+<label><span><i style="background:#39d5ba"></i>阻焊开窗 · GTS</span><input type="checkbox" id="mask"></label>
 <label>实际露铜 · GTL ∩ GTS <input type="checkbox" id="metal" checked></label>
 <label><span id="inkLabel">白色丝印 · GTO</span><input type="checkbox" id="silk" checked></label>
 </div>
@@ -63,17 +86,54 @@ if(data.color){
 put('coverage',data.metrics.coverage_pct.toFixed(6)+'%');
 for(const id of ['blocked','missing_copper','extra'])put(id,data.metrics[id].area_mm2.toFixed(4)+' mm²');
 put('outside',data.metrics.outside_plan_mm2.toFixed(4)+' mm²');
+const before=__BEFORE__;
+const comparing=Boolean(data.before);
+const labels={outline_present:'板框',board_size:'尺寸',exposed_copper:'露铜层',geometry:'几何核验',color_print_layer:'彩印层',artwork:'工程图像'};
+const levels={pass:'通过',warn:'注意',fail:'失败'};
+get('current').value=data.metrics.coverage_pct;
+put('verdict',(comparing?'修复后 · ':'')+(data.ok?'制造文件检查通过':'检测到异常，请复核'));
+get('verdict').classList.toggle('fail',!data.ok);
+for(const [id,level] of Object.entries(data.checks)){
+  const row=document.createElement('div');row.className='stat';
+  const name=document.createElement('span'),value=document.createElement('b');
+  name.textContent=labels[id]||id;
+  value.textContent=(comparing?levels[data.before.checks[id]]+' → ':'')+levels[level];
+  value.style.color=level==='pass'?'#115948':'#a43e26';
+  row.append(name,value);get('details').append(row);
+}
+if(comparing){
+  for(const id of ['prior','divider','compare','history','old'])get(id).hidden=false;
+  const m=data.before.metrics;
+  put('heading','目标露铜覆盖率 · 修复前 → 修复后');
+  put('history','修复前 '+m.coverage_pct.toFixed(6)+'%　遮挡 '+m.blocked.area_mm2.toFixed(4)+' mm²');
+  get('old').value=m.coverage_pct;
+  for(const id of ['base','gold','ink','copper','opening','issues']){
+    const img=new Image();img.src=before[id];img.id='old-'+id;img.alt='修复前 '+get(id).alt;get('prior').append(img);
+  }
+  get('split').oninput=()=>{
+    const x=Number(get('split').value);
+    get('prior').style.clipPath='inset(0 '+(100-x)+'% 0 0)';
+    get('divider').style.left=x+'%';
+  };
+}
+function visible(id,on){
+  get(id).hidden=!on;
+  if(comparing)get('old-'+id).hidden=!on;
+}
 function mode(diff){
-  get('issues').hidden=!diff;
-  get('ink').hidden=diff||!get('silk').checked;
+  visible('issues',diff);
+  visible('ink',!diff&&get('silk').checked);
   get('silk').disabled=diff;
   get('normal').setAttribute('aria-pressed',String(!diff));
   get('inspect').setAttribute('aria-pressed',String(diff));
 }
 get('normal').onclick=()=>mode(false);
 get('inspect').onclick=()=>mode(true);
-get('metal').onchange=e=>get('gold').hidden=!e.target.checked;
-get('silk').onchange=e=>get('ink').hidden=!e.target.checked;
+for(const [toggle,id] of Object.entries({metal:'gold',silk:'ink',cu:'copper',mask:'opening'})){
+  get(toggle).onchange=e=>visible(id,e.target.checked);
+  visible(id,get(toggle).checked);
+}
+mode(comparing);
 function resize(){
   const stage=get('stage'),z=Number(get('zoom').value);
   const width=Math.min(stage.offsetWidth-48,(stage.offsetHeight-48)*data.width/data.height);

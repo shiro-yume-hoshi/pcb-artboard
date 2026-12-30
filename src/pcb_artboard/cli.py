@@ -197,7 +197,7 @@ def cmd_check(args) -> int:
     if args.geometry_out:
         from shapely.errors import GEOSException
         from .dfm import Check
-        from .exposure import analyze
+        from .exposure import analyze, geometry_failed
 
         if not plan:
             raise ValueError("--geometry-out requires --plan")
@@ -211,8 +211,7 @@ def cmd_check(args) -> int:
             coverage = data["coverage_pct"]
             blocked = data["blocked"]["area_mm2"]
             extra = data["extra"]["area_mm2"]
-            failed = (coverage < 99 or extra > data["target_mm2"] * 0.01
-                      or blocked > 0 or data["outside_plan_mm2"] > 0)
+            failed = geometry_failed(data)
             data["status"] = "mismatch" if failed else "matched"
             data["overlay"] = "exposure.png"
             result = Check("geometry", "fail" if failed else "pass",
@@ -278,6 +277,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--plan", required=True)
     sp.add_argument("--out", required=True)
     sp.add_argument("--color-project", help="required saved .eprj3 for color boards")
+    sp.add_argument("--repair-dir", help="verified repair result containing before/after archives")
     sp.set_defaults(func=preview)
     from .repair import repair
     sp = sub.add_parser("repair", help="preview a generated gold opening repair in a fresh directory")

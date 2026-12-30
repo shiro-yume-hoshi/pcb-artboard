@@ -15,7 +15,8 @@ class StudioTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)
         self.source = self.folder / "sample.png"
-        self.image = Image.new("RGB", (120, 60), "red")
+        self.image = Image.new("RGB", (120, 60), "yellow")
+        self.image.paste("white", (60, 0, 120, 60))
         self.image.save(self.source)
 
     def test_render_both_presets(self):
@@ -24,6 +25,13 @@ class StudioTest(unittest.TestCase):
             image = render(self.image, preset, plan)
             self.assertEqual(image.width, 530)
             self.assertEqual(image.getpixel((0, 0))[3], 0)
+            blank = render(self.image, preset, plan, False, False)
+            self.assertNotEqual(blank.getpixel((130, 120)), image.getpixel((130, 120)))
+            if preset == "gold":
+                metal = render(self.image, preset, plan, True, False)
+                self.assertEqual(metal.getpixel((130, 120)), image.getpixel((130, 120)))
+                self.assertEqual(metal.getpixel((400, 120)), blank.getpixel((400, 120)))
+                self.assertNotEqual(metal.getpixel((400, 120)), image.getpixel((400, 120)))
 
     def test_offline_dimensions(self):
         self.assertTrue(build(self.folder, self.source, "color",

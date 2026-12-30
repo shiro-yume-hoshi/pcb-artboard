@@ -9,7 +9,7 @@ from shapely import Polygon
 
 from .color import check_color
 from .dfm import check_gerber
-from .exposure import compare, polygons, read_geometry, target
+from .exposure import geometry_failed, compare, polygons, read_geometry, target
 
 
 def mask(shape, size, width, height):
@@ -67,6 +67,10 @@ def layers(archive, plan_path, project=None, longest=1800):
     base = Image.new("RGBA", size, "#f6f5ee" if color else "#171b22")
     base.putalpha(clip)
     surfaces["base"] = base
+    for name, geometry, shade in (("copper", copper, "#c97944"), ("opening", opening, "#39d5ba")):
+        layer = Image.new("RGBA", size, shade)
+        layer.putalpha(raster(geometry & board).point(lambda a: a * .76))
+        surfaces[name] = layer
     gold = Image.new("RGBA", size, "#e2be6c")
     gold.putalpha(raster((copper & opening) & board))
     surfaces["gold"] = gold
@@ -87,11 +91,28 @@ def layers(archive, plan_path, project=None, longest=1800):
     for key, shade in (("missing_copper", "#36b6ff"), ("blocked", "#ff485a"), ("extra", "#cf77ff")):
         issues.paste(shade, mask=raster(areas[key]))
     surfaces["issues"] = issues
-    return dict(color=color, width=width, height=height, metrics=metrics), surfaces
+    checks = {c.id: c.level for c in report.checks}
+    checks["geometry"] = "fail" if geometry_failed(metrics) else "pass"
+    if color:
+        checks["artwork"] = result.level
+    return dict(color=color, width=width, height=height, metrics=metrics, checks=checks,
+                ok=report.ok and checks["geometry"] == "pass"), surfaces
 
 
 def preview(args):
     info, surfaces = layers(Path(args.gerber), Path(args.plan), args.color_project)
+    previous = {}
+    if getattr(args, "repair_dir", None):
+        repair = Path(args.repair_dir)
+        record = json.loads((repair / "repair.json").read_text(encoding="utf-8"))
+        if (info["color"] or record.get("verified") is not True or
+                Path(args.gerber).resolve() != (repair / "after/artboard_gerber.zip").resolve()):
+            raise ValueError("需要已验证的黑金修复结果和对应的修复后制造包")
+        before, previous = layers(repair / "before/artboard_gerber.zip", Path(args.plan))
+        for stage, snapshot in (("before", before), ("after", info)):
+            if any(record[stage][k] != value for k, value in snapshot["metrics"].items()):
+                raise ValueError("修复记录与当前图案或制造包不匹配")
+        info["before"] = before
     folder = Path(args.out)
     folder.mkdir(parents=True, exist_ok=True)
     image = Image.alpha_composite(surfaces["base"], surfaces["gold"])
@@ -99,6 +120,7 @@ def preview(args):
     image.save(folder / "preview.png")
     template = Path(__file__).with_name("review.html").read_text(encoding="utf-8")
     page = template.replace("__DATA__", json.dumps(info, allow_nan=False).replace("<", "\\u003c"))
+    page = page.replace("__BEFORE__", json.dumps({k: encode(v) for k, v in previous.items()}))
     for key, layer in surfaces.items():
         page = page.replace("__" + key.upper() + "__", encode(layer))
     (folder / "review.html").write_text(page, encoding="utf-8")

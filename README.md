@@ -2,7 +2,7 @@
 
 **一张图生成嘉立创 EDA 工程，再从 Gerber 核对哪些金色图案能露出来。**
 
-参赛话题 `#嘉立创EDA AI生态热身赛` · 工具生态赛道 · v0.3.0 · MIT
+参赛话题 `#嘉立创EDA AI生态热身赛` · 工具生态赛道 · v0.4.0 · MIT
 
 [开发路线与验收指标](docs/roadmap.md) · [赛事主页](https://oshwhub.com/activities/ai-hardware-tool-ecosystem) · [许可](LICENSE)
 
@@ -14,6 +14,18 @@
 2. 调整图案宽度、留边和圆角。选择「离线生成方案」保存分层素材、方案和脚本，无需启动 EDA。
 3. 选择「在 EDA 新建工程」并确认，调用本机嘉立创 EDA 专业版 CLI。每次输出写入工作目录下独立的 `artboard-runs/studio-*` 文件夹。
 4. 「复验已有输出目录」选择包含 `build_plan.json`、`assets/` 和 `artboard_gerber.zip` 的原始建板目录。彩印另选对应的已保存工程文件。复验会打开交互预览，点击「打开本次输出」查看检查记录和诊断日志。离线方案尚无制造包，不能直接复验。
+
+### 分层检查与修复对比
+
+工作台上方的开关可单独预览沉金与丝印。复验后会在浏览器打开离线检测报告，支持叠加顶铜、阻焊开窗、实际露铜和丝印。选择「制造差异」会隐藏丝印，红色表示遮挡、蓝色表示缺铜、紫色表示额外露铜。覆盖率高仍可能存在局部遮挡，请同时检查面积和检测明细。
+
+选择「修复前后对比」，先选原始黑金建板目录，再选含 `repair.json`、`before/` 和 `after/` 的已验证修复目录。移动下方滑块，左侧显示修复前，右侧显示修复后。两侧共用缩放比例和图层开关。也可以通过命令行生成同一份报告：
+
+```sh
+pcb-art preview RESULT/after/artboard_gerber.zip --plan BUILD/build_plan.json --repair-dir RESULT --out runs/comparison
+```
+
+将 BUILD 和 RESULT 替换为实际路径。工具从两个制造包重新计算面积，若与修复记录不一致则停止。生成的 `review.html` 内嵌全部图层，分享前请确认素材授权。
 
 ## 为什么要检查导出的文件
 
