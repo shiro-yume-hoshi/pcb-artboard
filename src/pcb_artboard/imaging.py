@@ -51,6 +51,50 @@ def two_tone_masks(img: Image.Image, preset: Preset) -> Dict[str, Image.Image]:
     return {"gold": _mask_to_rgb(gold), "silk": _mask_to_rgb(silk)}
 
 
+def relief_masks(img, preset, box, width_mm):
+    """Use local contrast in a portrait region and a coarse physical grid for fabrication."""
+    x0, y0, x1, y1 = box
+    w, h = img.size
+    if not (0 <= x0 < x1 <= w and 0 <= y0 < y1 <= h):
+        raise ValueError("Detail box must be inside the source image")
+    columns = min(w, 1400, int(width_mm / 0.16))
+    rows = int(columns * h / w)
+    if min(columns, rows) < 2:
+        raise ValueError("Artwork too small for the relief grid")
+    small = img.convert("RGB").resize((columns, rows), Image.Resampling.BOX)
+    lum, sat = _luma_sat(np.asarray(small))
+    local = np.asarray(small.convert("L").filter(ImageFilter.GaussianBlur(2.5)))
+    y, x = np.ogrid[:rows, :columns]
+    distance = (((x + .5) * w / columns - (x0+x1)/2) / ((x1-x0)/2))**2
+    distance = distance + (((y + .5) * h / rows - (y0+y1)/2) / ((y1-y0)/2))**2
+    weight = np.clip((1 - distance) * 3, 0, 1)
+    tone = lum + weight * (1.5 * (lum - local) - 12)
+    ink = tone >= preset.ink_min_lum
+    silk = ink & np.where(weight > .5, tone >= 145,
+                          (lum >= preset.silk_min_lum) & (sat < preset.silk_max_sat))
+    gold = ink & ~silk
+
+    # Drop single-cell specks. Break corner-only copper contacts that would
+    # otherwise have zero neck width at the shared vertex.
+    def despeckle(layer):
+        padded = np.pad(layer, 1)
+        layer &= (padded[1:-1, :-2] | padded[1:-1, 2:] |
+                  padded[:-2, 1:-1] | padded[2:, 1:-1])
+
+    despeckle(silk)
+    # Reserve one Chebyshev cell for registration around white ink.
+    gold &= ~np.asarray(Image.fromarray(silk.astype("uint8")).filter(ImageFilter.MaxFilter(3)), dtype=bool)
+    while True:
+        despeckle(gold)
+        a, b, c, d = gold[:-1, :-1], gold[:-1, 1:], gold[1:, :-1], gold[1:, 1:]
+        corners = (a == d) & (b == c) & (a != b)
+        if not corners.any():
+            break
+        a[corners] = False
+        b[corners] = False
+    return {"gold": _mask_to_rgb(gold), "silk": _mask_to_rgb(silk)}
+
+
 def full_color_art(img: Image.Image, preset: Preset,
                    px_width: Optional[int] = None) -> Image.Image:
     """Resample the artwork for colour printing.

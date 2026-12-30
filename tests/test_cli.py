@@ -12,6 +12,23 @@ from pcb_artboard.cli import main
 
 
 class ExportTest(unittest.TestCase):
+    def test_detail_build_traces_both_masks(self):
+        import json
+        from PIL import ImageDraw
+        with Image.open(self.image) as im:
+            source = im.convert("RGB")
+        ImageDraw.Draw(source).rectangle((3, 5, 12, 20), fill="white")
+        source.save(self.image)
+        with redirect_stdout(io.StringIO()):
+            code = main(["build", str(self.image), "--preset", "gold", "--dry-run",
+                         "--detail-box", "10", "22", "30", "55", "--out", str(self.out)])
+        self.assertEqual(code, 0)
+        data = json.loads((self.out / "build_plan.json").read_text("utf8"))
+        for layer in ("gold", "silk"):
+            name = data[layer + "_paths"]
+            self.assertTrue(json.loads((self.out / "assets" / name).read_text("utf8")))
+            self.assertIn(name, (self.out / "build.js").read_text("utf8"))
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

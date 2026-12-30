@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from pcb_artboard.imaging import (effective_dpi, full_color_art, mask_stats,
-                                  two_tone_masks)
+                                  relief_masks, two_tone_masks)
 from pcb_artboard.presets import get_preset
 
 
@@ -37,6 +37,26 @@ def sample_image() -> Image.Image:
 
 
 class ImagingTest(unittest.TestCase):
+    def test_relief_preserves_dark_eye_line_and_highlights(self):
+        source = Image.new("RGB", (100, 100), (235, 175, 125))
+        ImageDraw.Draw(source).rectangle((32, 48, 66, 51), fill=(160, 100, 70))
+        masks = relief_masks(source, get_preset("gold"), (10, 10, 90, 90), 8)
+        gold, silk = [np.asarray(masks[k])[..., 0] > 0 for k in ("gold", "silk")]
+        self.assertEqual(gold.shape, (50, 50))
+        self.assertFalse((gold & silk).any())
+        self.assertTrue(gold[0, 0])
+        self.assertTrue(silk[20, 25])
+        self.assertFalse((gold | silk)[24, 25])
+        near_ink = np.lib.stride_tricks.sliding_window_view(np.pad(silk, 1), (3, 3)).any(axis=(-1, -2))
+        self.assertFalse((gold & near_ink).any())
+        a, b, c, d = gold[:-1, :-1], gold[:-1, 1:], gold[1:, :-1], gold[1:, 1:]
+        self.assertFalse(((a == d) & (b == c) & (a != b)).any())
+
+    def test_relief_rejects_bad_box(self):
+        for box in ((1, 0, 1, 90), (0, -1, 80, 60), (0, 1, 80, 101)):
+            with self.assertRaises(ValueError):
+                relief_masks(sample_image(), get_preset("gold"), box, 50)
+
     def test_two_tone_split(self):
         masks = two_tone_masks(sample_image(), get_preset("gold"))
         gold = np.asarray(masks["gold"])[..., 0] > 127

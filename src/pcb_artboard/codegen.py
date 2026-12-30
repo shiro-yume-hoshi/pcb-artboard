@@ -85,7 +85,10 @@ def render_build_js(plan: Dict[str, Any], *,
     : await loadCp({_js(names["gold"])});
   const goldPrim = await place(goldCp, 1, bounds.gold);
   const openingPrim = await place(goldCp, 5, bounds.gold);
-  const silkCp = await loadCp({_js(names["silk"])});
+  const silkPath = {_js(plan.get("silk_paths"))};
+  const silkCp = silkPath ? eda.pcb_MathPolygon.createComplexPolygon(
+    JSON.parse(await (await eda.sys_FileSystem.readFileFromFileSystem(ASSETS_DIR + silkPath)).text()))
+    : await loadCp({_js(names["silk"])});
   const silkPrim = await place(silkCp, 3, bounds.silk);
   out.vector = {{
     gold: {{ id: goldPrim.getState_PrimitiveId(), layer: goldPrim.getState_Layer() }},

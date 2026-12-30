@@ -27,6 +27,16 @@ pcb-art preview RESULT/after/artboard_gerber.zip --plan BUILD/build_plan.json --
 
 将 BUILD 和 RESULT 替换为实际路径。工具从两个制造包重新计算面积，若与修复记录不一致则停止。生成的 `review.html` 内嵌全部图层，分享前请确认素材授权。
 
+### 黑金局部分色
+
+命令行构建可选用 `--detail-box 左 上 右 下`。坐标以原图左上角为原点，单位为像素。框内按椭圆范围提高局部对比，亮部转白丝印，中间调保留沉金，暗部留黑油。全图重新采样到约 0.16 mm 或更粗的网格，细小文字和纹理可能损失。网格间距不保证成品最小线宽或套印精度。请对比实际制造包并确认生产稿。
+
+```sh
+pcb-art build portrait.png --preset gold --art-width-mm 50 --margin-mm 2.1 --corner-radius-mm 3 --detail-box 218 857 399 1022 --dry-run --out runs/portrait
+```
+
+示例框来自 620 × 1186 px 竖图，其他图片需按主体位置调整。省略此选项沿用默认分色。
+
 ## 为什么要检查导出的文件
 
 画一张黑金纪念卡时，编辑器里能看到铜图案。如果阻焊层没有在相同位置开窗，黑油就会盖住图案。另一次彩印试验中，编辑器有图，导出的制造包却缺少彩印层。

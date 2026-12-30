@@ -74,10 +74,18 @@ def _materialise(image_path: str, preset_id: str, out_dir: Path, args) -> tuple[
     assets = out_dir / "assets"
     assets.mkdir(parents=True, exist_ok=True)
     images: dict = {}
+    box = getattr(args, "detail_box", None)
+    if box and plan["mode"] != "two_tone":
+        raise ValueError("--detail-box requires gold")
     if plan["mode"] == "two_tone":
-        masks = two_tone_masks(img, preset)
-        vw, vh = w, h
-        if w > MAX_VECTOR_W:
+        if box:
+            from .imaging import relief_masks
+            masks = relief_masks(img, preset, box, plan["art"]["w_mm"])
+            plan["detail_box_px"] = box
+        else:
+            masks = two_tone_masks(img, preset)
+        vw, vh = masks["gold"].size
+        if vw > MAX_VECTOR_W:
             vh = max(1, round(MAX_VECTOR_W * h / w))
             vw = MAX_VECTOR_W
             masks = {k: m.resize((vw, vh), Image.Resampling.NEAREST) for k, m in masks.items()}
@@ -91,6 +99,9 @@ def _materialise(image_path: str, preset_id: str, out_dir: Path, args) -> tuple[
         if plan["ink_bounds_px"]["gold"]:
             (assets / "gold_paths.json").write_text(json.dumps(pixel_paths(masks["gold"])), encoding="utf-8")
             plan["gold_paths"] = "gold_paths.json"
+        if box and plan["ink_bounds_px"]["silk"]:
+            (assets / "silk_paths.json").write_text(json.dumps(pixel_paths(masks["silk"])), encoding="utf-8")
+            plan["silk_paths"] = "silk_paths.json"
         total_cov = sum(s["coverage"] for s in plan["mask_stats"].values())
         if total_cov < 0.005:
             plan["warnings"].append("掩膜几乎为空：源图可能过暗，检查阈值或换图")
@@ -257,6 +268,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--dry-run", action="store_true", help="only write assets/plan/build.js, do not start EDA")
     sp.add_argument("--cli", default=None, help="path to lceda-pro executable")
     sp.add_argument("--session", default=None, help="use an existing EDA session instead of opening a headless one")
+    sp.add_argument("--detail-box", nargs=4, type=int, metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"),
+                    help="Gold: enhance portrait contrast in source pixels and use a 0.16 mm minimum grid")
     sp.add_argument("--project-name", default=None)
     sp.add_argument("--project-uuid", default=None, help="rebuild a dedicated artboard with --pcb-uuid; replaces objects, images and polylines")
     sp.add_argument("--pcb-uuid", default=None)
