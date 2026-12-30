@@ -2,9 +2,18 @@
 
 **一张图生成嘉立创 EDA 工程，再从 Gerber 核对哪些金色图案能露出来。**
 
-参赛话题 `#嘉立创EDA AI生态热身赛` · 工具生态赛道 · v0.2.0 · MIT
+参赛话题 `#嘉立创EDA AI生态热身赛` · 工具生态赛道 · v0.3.0 · MIT
 
 [开发路线与验收指标](docs/roadmap.md) · [赛事主页](https://oshwhub.com/activities/ai-hardware-tool-ecosystem) · [许可](LICENSE)
+
+## 桌面工作台
+
+使用带 Tk 的 Python 3.10 或更高版本。在仓库根目录执行 `python -m pip install .` 后运行 `pcb-art-studio`。Windows 也可在安装依赖后双击 `Artboard.cmd` 直接运行源码。
+
+1. 选择 PNG 或 JPEG，切换黑金版画或彩色丝印。切换工艺会恢复该工艺的默认尺寸。缩略图仅示意分色、金框与留边，未模拟制造偏差。为控制内存占用，工作台限制彩印输出为 5000 万像素以内。
+2. 调整图案宽度、留边和圆角。选择「离线生成方案」保存分层素材、方案和脚本，无需启动 EDA。
+3. 选择「在 EDA 新建工程」并确认，调用本机嘉立创 EDA 专业版 CLI。每次输出写入工作目录下独立的 `artboard-runs/studio-*` 文件夹。
+4. 「复验已有输出目录」选择包含 `build_plan.json`、`assets/` 和 `artboard_gerber.zip` 的原始建板目录。彩印另选对应的已保存工程文件。复验会打开交互预览，点击「打开本次输出」查看检查记录和诊断日志。离线方案尚无制造包，不能直接复验。
 
 ## 为什么要检查导出的文件
 

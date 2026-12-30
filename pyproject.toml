@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pcb-artboard"
-version = "0.2.0"
+version = "0.3.0"
 description = "From a picture to a manufacturable decorative PCB artboard, with LCEDA Pro CLI"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,6 +22,9 @@ mcp = ["mcp>=1.12,<2"]
 [project.scripts]
 pcb-art = "pcb_artboard.cli:main"
 pcb-art-mcp = "pcb_artboard.mcp_server:main"
+
+[project.gui-scripts]
+pcb-art-studio = "pcb_artboard.studio:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
