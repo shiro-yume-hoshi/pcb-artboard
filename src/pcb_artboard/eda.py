@@ -92,9 +92,10 @@ def invoke_code_file(cli: str, session: str, code_file: Any, timeout_ms: int = 2
     return res["payload"]
 
 
-def close_session(cli: str, session: str) -> None:
+def close_session(cli: str, session: str) -> bool:
     """Best-effort close of a session we opened ourselves."""
     try:
-        run_cli(cli, ["session", "close", "--session", str(session), "--destroy", "true"], timeout_s=60)
-    except Exception:
-        pass
+        response = run_cli(cli, ["session", "close", "--session", str(session), "--destroy", "true"], timeout_s=60)
+        return bool(response["payload"].get("ok"))
+    except (EdaCliError, OSError):
+        return False

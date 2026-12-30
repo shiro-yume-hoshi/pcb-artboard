@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 from zipfile import ZipFile
 
-from .eda import close_session, find_cli, invoke_code_file, run_cli
+from .eda import EdaCliError, close_session, find_cli, invoke_code_file, run_cli
 
 
 def read(path):
@@ -70,9 +70,41 @@ def fix_records(source, saved):
     return action, "".join(lines)
 
 
+def open_verified(cli, project, pcb, folder):
+    """Retry only a read-only load timeout and only after confirmed close."""
+    probe = folder / "probe.js"
+    probe.write_text("""
+const until = Date.now() + 50000;
+while (Date.now() < until) {
+  await new Promise(r => setTimeout(r, 1000));
+  const boards = await eda.dmt_Pcb.getAllPcbsInfo();
+  if (boards?.length) return boards.map(p => p.uuid);
+}
+return [];
+""", encoding="utf-8")
+    for attempt in (1, 2):
+        opened = run_cli(cli, ["open", "--headless", "true", "--path", str(project)])
+        payload = opened["payload"]
+        session = (payload.get("value") or {}).get("sessionId")
+        if not payload.get("ok") or not session:
+            raise EdaCliError(f"open failed: {payload.get('error')}")
+        try:
+            result = invoke_code_file(cli, session, probe, timeout_ms=60000)
+            write(folder / f"probe-{attempt}.json", result)
+            if result.get("ok") and result.get("value") == [pcb]:
+                return session
+            timeout = ((result.get("error") or {}).get("code") == "REQUEST_TIMEOUT"
+                       or (result.get("ok") and result.get("value") == []))
+        except BaseException:
+            close_session(cli, session)
+            raise
+        closed = close_session(cli, session)
+        if not timeout or not closed or attempt == 2:
+            raise EdaCliError(f"PCB readiness check failed; see {folder}/probe-{attempt}.json")
+
+
 def export(cli, project, pcb, folder):
-    opened = run_cli(cli, ["open", "--headless", "true", "--path", str(project)])
-    session = opened["payload"]["value"]["sessionId"]
+    session = open_verified(cli, project, pcb, folder)
     try:
         script = folder / "export.js"
         script.write_text(f"""
@@ -86,14 +118,8 @@ const deadline = async (stage, operation, ms) => {{
     }})]);
   }} finally {{ clearTimeout(timer); }}
 }};
-let ready = false;
-const until = Date.now() + 50000;
-while (!ready && Date.now() < until) {{
-  await sleep(1000);
-  const boards = await deadline("getAllPcbsInfo", eda.dmt_Pcb.getAllPcbsInfo(), 25000);
-  ready = boards?.length === 1 && boards[0].uuid === pcb;
-}}
-if (!ready) throw new Error("Unexpected project");
+const boards = await deadline("getAllPcbsInfo", eda.dmt_Pcb.getAllPcbsInfo(), 25000);
+if (boards?.length !== 1 || boards[0].uuid !== pcb) throw new Error("Unexpected project");
 const tab = await deadline("openDocument", eda.dmt_EditorControl.openDocument(pcb), 25000);
 if (!await eda.dmt_EditorControl.waitForDocumentReady(tab || pcb, 90000))
   throw new Error("PCB not ready");
