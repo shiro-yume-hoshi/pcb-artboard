@@ -2,6 +2,8 @@
 """Turn (image size, preset) into a complete, JSON-serialisable build plan."""
 from __future__ import annotations
 
+import math
+
 from typing import Any, Dict, List, Optional
 
 from . import geometry as geo
@@ -23,10 +25,14 @@ def build_plan(preset_id: str, px_width: int, px_height: int, *,
     art_w = float(art_width_mm if art_width_mm is not None else preset.art_width_mm)
     margin = float(margin_mm if margin_mm is not None else preset.margin_mm)
     corner = float(corner_radius_mm if corner_radius_mm is not None else preset.corner_radius_mm)
-    if art_w <= 0 or margin < 0:
-        raise ValueError("art width must be positive and margin must be non-negative")
+    if not all(math.isfinite(v) for v in (art_w, margin, corner, px_per_mm_print)):
+        raise ValueError("Dimensions must be finite")
+    if art_w <= 0 or margin < 0 or corner < 0 or px_per_mm_print <= 0:
+        raise ValueError("Width and resolution must be positive; margin and radius must be non-negative")
 
     art_h = round(art_w * px_height / px_width, 3)
+    if art_h <= 0 or not math.isfinite(art_h):
+        raise ValueError("Artwork height is outside supported precision")
     board_w = round(art_w + 2 * margin, 3)
     board_h = round(art_h + 2 * margin, 3)
     corner = min(corner, board_w / 2, board_h / 2)

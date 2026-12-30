@@ -2,7 +2,7 @@
 
 **一张图生成嘉立创 EDA 工程，再从 Gerber 核对哪些金色图案能露出来。**
 
-参赛话题 `#嘉立创EDA AI生态热身赛` · 工具生态赛道 · v0.1.0 开发中 · MIT
+参赛话题 `#嘉立创EDA AI生态热身赛` · 工具生态赛道 · v0.2.0 · MIT
 
 [开发路线与验收指标](docs/roadmap.md) · [赛事主页](https://oshwhub.com/activities/ai-hardware-tool-ecosystem) · [许可](LICENSE)
 
@@ -10,7 +10,7 @@
 
 画一张黑金纪念卡时，编辑器里能看到铜图案。如果阻焊层没有在相同位置开窗，黑油就会盖住图案。另一次彩印试验中，编辑器有图，导出的制造包却缺少彩印层。
 
-PCB Artboard 面向制作纪念卡、徽章、产品标识的创客和硬件工程师。首版聚焦无电气功能的装饰板。CLI 可独立运行，后续通过 MCP 让 AI 助手调用同一套工具。
+PCB Artboard 面向制作纪念卡、徽章、产品标识的创客和硬件工程师。首版聚焦无电气功能的装饰板。CLI 可独立运行，AI 助手可通过本地 MCP 服务调用同一套工具。
 
 **当前可试用**　图片分层、尺寸规划、生成 EDA 脚本和 Gerber 露铜几何核对。两种工艺均已在嘉立创 EDA 专业版 4.1.105 建板、保存、截图和导出。
 
@@ -172,6 +172,44 @@ python examples/repair_batch.py --source $file runs/eda-gold --out runs/repair-b
 
 脚本按顺序生成 1 个开窗缺失和 9 个偏移副本。每组都重新导出修复前后的 Gerber 并记录覆盖率、遮挡面积和六个非目标层的对照结果。连续两次失败会提前停止。可用 `--cases 7` 和新的输出目录单独重试。原批次结果不覆盖。多组偏移用于验证算法，不能替代不同图案的泛化测试。
 
+### C11 · MCP 客户端端到端验证
+
+在项目根目录执行下列命令，安装可选的 Python MCP SDK 并启动一次独立客户端测试。无需模型密钥或 EDA。首次安装需下载依赖。
+
+```powershell
+python -m pip install -e ".[mcp]"
+python examples/make_samples.py
+python examples/exposure_demo.py
+python examples/mcp_smoke.py
+```
+
+预期输出 100 × 200 mm 样卡计划、离线构建目录和故意错位样本的检查结果（`ok=false`，覆盖率 80%），最后给出可离线打开的 review.html。需要在真实 EDA 新建一份黑金样卡并验证时，使用 `python examples/mcp_smoke.py --build-eda`。
+
+接入支持 stdio 的客户端时，按自己的安装路径填写配置。建议把 root 指向专用工作目录，其中放置可信的图片、计划、工程和 Gerber 包。
+
+```json
+{
+  "mcpServers": {
+    "pcb-artboard": {
+      "command": "D:/artboard/.venv/Scripts/python.exe",
+      "args": ["-m", "pcb_artboard.mcp_server", "--root", "D:/artboard/work"]
+    }
+  }
+}
+```
+
+| 工具 | 输入与结果 |
+|---|---|
+| artboard_presets | 无参数，返回工艺及真实建板是否启用 |
+| artboard_plan | image、preset，可选 art_width_mm、margin_mm、corner_radius_mm |
+| artboard_build | 同上，默认 dry_run=true，返回计划和脚本路径 |
+| artboard_check | gerber、plan，可选 color_project，返回基础与几何检查及输出目录 |
+| artboard_preview | 同上，彩印必须提供 color_project，返回页面、PNG 和面积数据 |
+
+输入路径可相对 root，或使用其内的绝对路径。每次写入均新建 `artboard-runs` 子目录。真实建板需要同时给服务启动参数追加 `--enable-eda` 并在调用时明确设置 `dry_run=false`。服务不开放覆盖已有工程、指定可执行文件或自动修复的参数。真实建板返回的 initial_checks 是初筛，需把返回的 gerber 与 plan 传给 artboard_check 做几何复核。工具成功执行也可能返回 `ok=false`，请查看 checks。
+
+修复复验每次先独立探测工程，核对唯一的 PCB 标识。只有加载超时且确认已关闭会话才重开一次，诊断保存在各副本目录的 probe-1.json 和可选 probe-2.json。标识不符或关闭失败时停止，导出阶段不重试。
+
 ## 如何解读当前检查结果
 
 - 默认 build 和 check 仍使用层内容和坐标数量比做初筛。需显式指定 `--geometry-out` 才能验证空间重叠。
@@ -189,7 +227,7 @@ python examples/repair_batch.py --source $file runs/eda-gold --out runs/repair-b
 | A4 | 两种工艺真实建板、重开、导出 | C4、C5 双工艺样卡通过，已核对层 5 图元和 FCTS 文件 |
 | A5 | 错位检测、区域定位、覆盖率 | C6 及真实包已验证，解析范围和局限见上文 |
 | A6 | 修复、重新导出、独立复验 | C10 单图案串行首轮 9/10，超时项重试通过，见[实测记录](docs/repair-benchmark.json) |
-| A7 | 制造预览、实物对照、MCP | C8 工程彩印核验与 C9 离线预览已实现，实物与 MCP 待完成 |
+| A7 | 制造预览、实物对照、MCP | C8 工程核验、C9 离线预览及 C11 MCP 已实现，实物对照待完成 |
 | A8 | 公开仓库、开发记录、演示与发布 | 仓库和 CI 已公开，演示视频与正式发布待完成 |
 
 ```powershell

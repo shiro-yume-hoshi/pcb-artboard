@@ -32,6 +32,7 @@ def demo(root):
             z.writestr("demo.GKO", square(0, 0, 16))
             z.writestr("demo.GTL", square(3, 3, 10))
             z.writestr("demo.GTS", square(3+offset, 3, 10))
+            z.writestr("demo.GTO", "%FSLAX45Y45*%\n%MOMM*%\nM02*")
         code = main(["check", str(archive), "--plan", str(path), "--geometry-out", str(folder)])
         report = json.loads((folder / "geometry_report.json").read_text(encoding="utf-8"))
         data = report["checks"][-1]["evidence"]

@@ -11,6 +11,7 @@ dist/
 # Local runs
 out/
 runs/
+artboard-runs/
 examples/samples/
 *.eprj3/
 *.eprj2/
